@@ -28,6 +28,7 @@
   },
   "consultation": {
     "bubbleLabel": "Get a consultation",
+    "telegramText": "Hello! I'm writing from the marja.uz website and would like to learn more about your products.",
     "title": "Get a consultation",
     "description": "Leave your phone number — a manager will call you back and answer your questions.",
     "name": "Name",

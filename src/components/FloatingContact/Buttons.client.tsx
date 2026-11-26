@@ -18,7 +18,10 @@ import { submitConsultationRequest } from '@/actions/submitConsultationRequest'
 import { trackEvent, trackLead } from '@/utilities/trackLead'
 import { BrandGraphic } from '@/components/BrandGraphic'
 
-const TELEGRAM_URL = 'https://telegram.me/uz_marja'
+// Личный аккаунт менеджера по продажам. ?text= — черновик в поле ввода
+// (https://core.telegram.org/api/links, «Public username links»): клиенту остаётся
+// нажать «Отправить».
+const TELEGRAM_URL = 'https://t.me/MarjaAshyo'
 const BUBBLE_DELAY_MS = 20000
 
 type Props = {
@@ -90,7 +93,7 @@ export const FloatingContactButtons: React.FC<Props> = ({ telHref, phoneNumber }
       )}
 
       <a
-        href={TELEGRAM_URL}
+        href={`${TELEGRAM_URL}?text=${encodeURIComponent(t('telegramText'))}`}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Telegram"

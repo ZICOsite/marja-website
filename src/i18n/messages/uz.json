@@ -28,6 +28,7 @@
   },
   "consultation": {
     "bubbleLabel": "Konsultatsiya olish",
+    "telegramText": "Assalomu alaykum! marja.uz saytidan yozyapman, mahsulotlaringiz haqida batafsil bilmoqchiman.",
     "title": "Konsultatsiya olish",
     "description": "Telefon raqamingizni qoldiring — menejer qo'ng'iroq qilib, savollaringizga javob beradi.",
     "name": "Ism",
