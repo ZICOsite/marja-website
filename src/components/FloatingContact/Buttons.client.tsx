@@ -21,7 +21,7 @@ import { BrandGraphic } from '@/components/BrandGraphic'
 // Личный аккаунт менеджера по продажам. ?text= — черновик в поле ввода
 // (https://core.telegram.org/api/links, «Public username links»): клиенту остаётся
 // нажать «Отправить».
-const TELEGRAM_URL = 'https://t.me/MarjaAshyo'
+const TELEGRAM_URL = 'https://t.me/Marja_savdo'
 const BUBBLE_DELAY_MS = 20000
 
 type Props = {
