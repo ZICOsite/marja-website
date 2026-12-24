@@ -20,6 +20,10 @@ const getImageURL = (image?: Media | Config['db']['defaultIDType'] | null) => {
   return url
 }
 
+/** Добавляет « | MARJA», если заголовок из CMS ещё не заканчивается на него. */
+export const withBrand = (title: string): string =>
+  /\|\s*MARJA\s*$/i.test(title) ? title : `${title.trimEnd()} | MARJA`
+
 // path — путь без локали, например '/about' или '/posts/my-post' или '' для главной
 export const buildAlternates = (locale: string, path: string): NonNullable<Metadata['alternates']> => {
   const serverUrl = getServerSideURL()
@@ -45,7 +49,7 @@ export const generateMeta = async (args: {
 
   const ogImage = getImageURL(doc?.meta?.image)
 
-  const title = doc?.meta?.title ? doc?.meta?.title + ' | MARJA' : 'MARJA'
+  const title = doc?.meta?.title ? withBrand(doc.meta.title) : 'MARJA'
 
   return {
     description: doc?.meta?.description,

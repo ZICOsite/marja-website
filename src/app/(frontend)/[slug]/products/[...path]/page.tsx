@@ -23,7 +23,7 @@ import { RelatedProductsSlider } from './RelatedProductsSlider'
 import { type FilterAttr } from './AttributeFilters'
 import { CategoryListing, type ListingItem } from './CategoryListing'
 import { getServerSideURL } from '@/utilities/getURL'
-import { buildAlternates } from '@/utilities/generateMeta'
+import { buildAlternates, withBrand } from '@/utilities/generateMeta'
 import { formatProductPrice } from '@/utilities/formatPrice'
 import { buildProductMetaDescription } from '@/utilities/productMeta'
 import { getCachedGlobal } from '@/utilities/getGlobals'
@@ -623,7 +623,7 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
   const category = await queryCategoryBySlug({ slug: lastSegment, locale })
   const categoryName = category?.meta?.title || category?.title
   return {
-    title: categoryName ? `${categoryName} | MARJA` : undefined,
+    title: categoryName ? withBrand(categoryName) : undefined,
     description:
       category?.meta?.description ||
       category?.description ||

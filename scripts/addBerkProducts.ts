@@ -5,6 +5,8 @@
  * Данные взяты из технических листов производителя (scripts/data/berk/*.pdf),
  * они же прикладываются к товарам во вкладке документов.
  *
+ * Марка P5000 (5 мм) есть в техлисте, но на сайте не показывается — решение владельца.
+ *
  * Повторный запуск безопасен: найденные по slug записи обновляются, а не дублируются.
  * Цены — «от», в сумах за м². Фото у ЭПП и ЭКП одной марки общее.
  *
@@ -29,8 +31,16 @@ const LOCALES: Locale[] = ['ru', 'uz', 'en', 'tg', 'kk']
 type L10n = Record<Locale, string>
 
 const ROOT_CATEGORY_SLUG = 'rulonnaya-gidroizolyacziya'
-/** Порядок подкатегорий; у остальных sortOrder пустой, они идут следом. */
-const CATEGORY_ORDER = ['roofizol', 'izomembrane', 'berk']
+/** Порядок подкатегорий в меню и каталоге. */
+const CATEGORY_ORDER = [
+  'izomembrane',
+  'roofizol',
+  'berk',
+  'folgoizol',
+  'sigment-poliizol',
+  'sigment-gidroizol',
+  'sigment-izol',
+]
 const PHYS_MECH_GROUP_ID = 1 // «Физико-механические характеристики»
 const context = { disableRevalidate: true }
 
@@ -112,13 +122,14 @@ const UNROLL: L10n = {
   kk: 'Орамды «өзіне қарай» жаяды, бет жағын қыздырып жібермеу керек.',
 }
 
-const workTemp = (from: string): L10n => ({
-  ru: `Рекомендуемая температура работ — от ${from} до +35 °C; после хранения на холоде материал выдерживают не менее 24 ч при температуре от +18 °C.`,
-  uz: `Tavsiya etilgan ish harorati — ${from} dan +35 °C gacha; sovuqda saqlangan material ishlatishdan oldin kamida 24 soat +18 °C dan yuqori haroratda saqlanadi.`,
-  en: `Recommended working temperature: ${from} to +35 °C; after cold storage keep the material at +18 °C or above for at least 24 hours before use.`,
-  tg: `Ҳарорати тавсияшавандаи кор — аз ${from} то +35 °C; маводи дар хунукӣ нигоҳдошташударо пеш аз истифода на камтар аз 24 соат дар ҳарорати аз +18 °C боло нигоҳ медоранд.`,
-  kk: `Ұсынылатын жұмыс температурасы — ${from}-тен +35 °C-қа дейін; суықта сақталған материалды қолданар алдында кемінде 24 сағат +18 °C-тан жоғары температурада ұстайды.`,
-})
+/** Диапазон задал владелец; в техлистах уже: ЭПП −5…+35 °C, ЭКП +5…+35 °C. */
+const WORK_TEMP: L10n = {
+  ru: `Рекомендуемая температура работ — от −15 до +45 °C; после хранения на холоде материал выдерживают не менее 24 ч при температуре от +18 °C.`,
+  uz: `Tavsiya etilgan ish harorati — −15 dan +45 °C gacha; sovuqda saqlangan material ishlatishdan oldin kamida 24 soat +18 °C dan yuqori haroratda saqlanadi.`,
+  en: `Recommended working temperature: −15 to +45 °C; after cold storage keep the material at +18 °C or above for at least 24 hours before use.`,
+  tg: `Ҳарорати тавсияшавандаи кор — аз −15 то +45 °C; маводи дар хунукӣ нигоҳдошташударо пеш аз истифода на камтар аз 24 соат дар ҳарорати аз +18 °C боло нигоҳ медоранд.`,
+  kk: `Ұсынылатын жұмыс температурасы — −15-тен +45 °C-қа дейін; суықта сақталған материалды қолданар алдында кемінде 24 сағат +18 °C-тан жоғары температурада ұстайды.`,
+}
 
 const STORAGE: L10n = {
   ru: 'Рулоны хранятся вертикально в один ряд по высоте на поддонах под термоусадочной плёнкой, защищёнными от влаги, прямого солнца и нагрева, не ближе 1 м от отопительных приборов. Гарантийный срок хранения — 12 месяцев с даты изготовления.',
@@ -208,7 +219,7 @@ const NEW_ATTRIBUTES: { slug: string; type: 'text' | 'number'; unit: string | nu
  * [slug характеристики, значение из техлиста, норма ГОСТ 30547-97].
  * Нормы взяты из карточек других рулонных товаров: Izomembrane ЭПП/ЭКП, масса
  * при 3 мм — Полиизол ЭПП, гибкость на брусе R=15 — Изол и Фольгоизол.
- * Для массы при 5 мм, удлинения, водопоглощения, водонепроницаемости при
+ * Для удлинения, водопоглощения, водонепроницаемости при
  * 0,001 МПа и потери посыпки норм на сайте нет.
  * Масса и гибкость Berk ниже этих норм — владелец сверяет цифры со специалистами.
  */
@@ -264,11 +275,11 @@ const EPP_INSTALL: L10n = {
 }
 
 const EPP_GRADES: L10n = {
-  ru: 'P3000 — 3 мм, 3,8 кг/м², рулон 1×10 м; P4000 — 4 мм, 4,5 кг/м², рулон 1×10 м; P5000 — 5 мм, 5,2 кг/м², рулон 1×15 м.',
-  uz: 'P3000 — 3 mm, 3,8 kg/m², rulon 1×10 m; P4000 — 4 mm, 4,5 kg/m², rulon 1×10 m; P5000 — 5 mm, 5,2 kg/m², rulon 1×15 m.',
-  en: 'P3000 — 3 mm, 3.8 kg/m², roll 1×10 m; P4000 — 4 mm, 4.5 kg/m², roll 1×10 m; P5000 — 5 mm, 5.2 kg/m², roll 1×15 m.',
-  tg: 'P3000 — 3 мм, 3,8 кг/м², рол 1×10 м; P4000 — 4 мм, 4,5 кг/м², рол 1×10 м; P5000 — 5 мм, 5,2 кг/м², рол 1×15 м.',
-  kk: 'P3000 — 3 мм, 3,8 кг/м², орам 1×10 м; P4000 — 4 мм, 4,5 кг/м², орам 1×10 м; P5000 — 5 мм, 5,2 кг/м², орам 1×15 м.',
+  ru: 'P3000 — 3 мм, 3,8 кг/м², рулон 1×10 м; P4000 — 4 мм, 4,5 кг/м², рулон 1×10 м.',
+  uz: 'P3000 — 3 mm, 3,8 kg/m², rulon 1×10 m; P4000 — 4 mm, 4,5 kg/m², rulon 1×10 m.',
+  en: 'P3000 — 3 mm, 3.8 kg/m², roll 1×10 m; P4000 — 4 mm, 4.5 kg/m², roll 1×10 m.',
+  tg: 'P3000 — 3 мм, 3,8 кг/м², рол 1×10 м; P4000 — 4 мм, 4,5 кг/м², рол 1×10 м.',
+  kk: 'P3000 — 3 мм, 3,8 кг/м², орам 1×10 м; P4000 — 4 мм, 4,5 кг/м², орам 1×10 м.',
 }
 
 const EKP_INTRO: L10n = {
@@ -316,7 +327,6 @@ const buildDescription = (
   use: L10n,
   base: L10n,
   install: L10n,
-  from: string,
   perPallet: L10n,
   grades: L10n,
 ) =>
@@ -327,7 +337,7 @@ const buildDescription = (
         { label: null, body: `${intro[l]} ${BITUMEN_BENEFITS[l]}` },
         { label: L(l).use, body: `${use[l]} ${OBJECTS[l]}` },
         { label: L(l).base, body: `${base[l]} ${SUBSTRATE_PREP[l]}` },
-        { label: L(l).install, body: `${install[l]} ${UNROLL[l]} ${workTemp(from)[l]}` },
+        { label: L(l).install, body: `${install[l]} ${UNROLL[l]} ${WORK_TEMP[l]}` },
         { label: L(l).storage, body: STORAGE[l] },
         { label: L(l).transport, body: transport(perPallet)[l] },
         { label: L(l).grades, body: grades[l] },
@@ -349,27 +359,26 @@ const ALEM_PRODUCTS: ProductDef[] = [
       kk: 'Berk Alem Membrane Стандарт ЭПП',
     },
     shortDescription: {
-      ru: 'Berk Alem Membrane Стандарт ЭПП — наплавляемый битумно-полимерный материал на полиэфирной основе для нижнего (подкладочного) слоя кровельного ковра и гидроизоляции строительных конструкций. Выпускается толщиной 3, 4 и 5 мм. Срок службы — более 15 лет.',
-      uz: "Berk Alem Membrane Standart EPP — poliefir asosli naplavlanadigan bitum-polimer material: tom gilamining pastki (taglik) qatlami va qurilish konstruksiyalarini gidroizolyatsiya qilish uchun. Qalinligi 3, 4 va 5 mm. Xizmat muddati — 15 yildan ortiq.",
-      en: 'Berk Alem Membrane Standard EPP is a torch-applied bitumen-polymer membrane on a polyester carrier for the bottom (underlay) layer of roofing and for waterproofing building structures. Available in 3, 4 and 5 mm. Service life — over 15 years.',
-      tg: 'Berk Alem Membrane Standart EPP — маводи битумӣ-полимерии гудохташаванда дар асоси полиэфир барои қабати поёнии (зерини) қолини бом ва гидроизолятсияи конструксияҳои сохтмонӣ. Ғафсӣ 3, 4 ва 5 мм. Мӯҳлати хизмат — зиёда аз 15 сол.',
-      kk: 'Berk Alem Membrane Стандарт ЭПП — шатыр кілемінің төменгі (астарлық) қабатына және құрылыс конструкцияларын гидрооқшаулауға арналған полиэфир негіздегі балқытып жабыстырылатын битум-полимерлі материал. Қалыңдығы 3, 4 және 5 мм. Қызмет ету мерзімі — 15 жылдан астам.',
+      ru: 'Berk Alem Membrane Стандарт ЭПП — наплавляемый битумно-полимерный материал на полиэфирной основе для нижнего (подкладочного) слоя кровельного ковра и гидроизоляции строительных конструкций. Выпускается толщиной 3 и 4 мм. Срок службы — более 15 лет.',
+      uz: "Berk Alem Membrane Standart EPP — poliefir asosli naplavlanadigan bitum-polimer material: tom gilamining pastki (taglik) qatlami va qurilish konstruksiyalarini gidroizolyatsiya qilish uchun. Qalinligi 3 va 4 mm. Xizmat muddati — 15 yildan ortiq.",
+      en: 'Berk Alem Membrane Standard EPP is a torch-applied bitumen-polymer membrane on a polyester carrier for the bottom (underlay) layer of roofing and for waterproofing building structures. Available in 3 and 4 mm. Service life — over 15 years.',
+      tg: 'Berk Alem Membrane Standart EPP — маводи битумӣ-полимерии гудохташаванда дар асоси полиэфир барои қабати поёнии (зерини) қолини бом ва гидроизолятсияи конструксияҳои сохтмонӣ. Ғафсӣ 3 ва 4 мм. Мӯҳлати хизмат — зиёда аз 15 сол.',
+      kk: 'Berk Alem Membrane Стандарт ЭПП — шатыр кілемінің төменгі (астарлық) қабатына және құрылыс конструкцияларын гидрооқшаулауға арналған полиэфир негіздегі балқытып жабыстырылатын битум-полимерлі материал. Қалыңдығы 3 және 4 мм. Қызмет ету мерзімі — 15 жылдан астам.',
     },
     description: buildDescription(
       EPP_INTRO,
       EPP_USE,
       EPP_BASE,
       EPP_INSTALL,
-      '−5',
       { ru: '25 рулонов', uz: '25 rulon', en: '25 rolls', tg: '25 рол', kk: '25 орам' },
       EPP_GRADES,
     ),
     specs: [
-      ['thickness', '3 / 4 / 5', '3 / 4 / 5 мм'],
-      ['Weight-kg-per-sq.m', '3.8 / 4.5 / 5.2', '4.5 / 5.3 / —'],
+      ['thickness', '3 / 4', '3 / 4 мм'],
+      ['Weight-kg-per-sq.m', '3.8 / 4.5', '4.5 / 5.3'],
       ['width', '1000', '1000 мм'],
-      ['length', '10 / 10 / 15', '10 / 10 / 15 м'],
-      ['area', '10 / 10 / 15', '10 / 10 / 15 м²'],
+      ['length', '10', '10 м'],
+      ['area', '10', '10 м²'],
       ['tensile-strength-longitudinal', '700', '500'],
       ['tensile-strength-transverse', '700', '300'],
       ['elongation-at-break-min-percent', '31'],
@@ -405,7 +414,6 @@ const ALEM_PRODUCTS: ProductDef[] = [
       EKP_USE,
       EKP_BASE,
       EKP_INSTALL,
-      '+5',
       {
         ru: '20 или 25 рулонов в зависимости от массы 1 м²',
         uz: "1 m² massasiga qarab 20 yoki 25 rulon",
