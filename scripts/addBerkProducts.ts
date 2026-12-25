@@ -3,7 +3,7 @@
  * партнёра «Берк Герден» — Berk Alem Membrane Стандарт и Berk Tera Premium (ЭПП и ЭКП) — на всех 5 языках.
  * У «Премиума» те же характеристики и техлисты, что у «Стандарта».
  * Данные взяты из технических листов производителя (scripts/data/berk/*.pdf),
- * они же прикладываются к товарам во вкладке документов.
+ * во вкладке документов — каталог Berk Gerden и сертификат.
  *
  * Марка P5000 (5 мм) есть в техлисте, но на сайте не показывается — решение владельца.
  *
@@ -17,6 +17,7 @@
  *   -v marja-website_media-uploads:/app/public/media migrate pnpm tsx scripts/addBerkProducts.ts
  */
 import dotenv from 'dotenv'
+import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { getPayload, type Payload } from 'payload'
@@ -122,7 +123,7 @@ const UNROLL: L10n = {
   kk: 'Орамды «өзіне қарай» жаяды, бет жағын қыздырып жібермеу керек.',
 }
 
-/** Диапазон задал владелец; в техлистах уже: ЭПП −5…+35 °C, ЭКП +5…+35 °C. */
+/** По каталогу Berk Gerden; в старых техлистах уже: ЭПП −5…+35 °C, ЭКП +5…+35 °C. */
 const WORK_TEMP: L10n = {
   ru: `Рекомендуемая температура работ — от −15 до +45 °C; после хранения на холоде материал выдерживают не менее 24 ч при температуре от +18 °C.`,
   uz: `Tavsiya etilgan ish harorati — −15 dan +45 °C gacha; sovuqda saqlangan material ishlatishdan oldin kamida 24 soat +18 °C dan yuqori haroratda saqlanadi.`,
@@ -171,13 +172,38 @@ const STANDARD_LABEL: L10n = {
   kk: 'ГОСТ 30547-97 нормалары',
 }
 
-const DOC_CATEGORY: L10n = {
-  ru: 'Технический лист',
-  uz: 'Texnik varaq',
-  en: 'Technical data sheet',
-  tg: 'Варақаи техникӣ',
-  kk: 'Техникалық парақ',
-}
+/** Документы — общие для всех четырёх товаров. Названия разделов — как у остальных товаров сайта. */
+const DOCUMENTS: { pdf: string; category: L10n; label: L10n }[] = [
+  {
+    pdf: 'Katalog-Berk-Gerden.pdf',
+    category: {
+      ru: 'Рекламные материалы',
+      uz: 'Reklama materiallari',
+      en: 'Promotional Materials',
+      tg: 'Маводҳои таблиғотӣ',
+      kk: 'Жарнамалық материалдар',
+    },
+    label: {
+      ru: 'Каталог продукции Berk Gerden',
+      uz: 'Berk Gerden mahsulotlari katalogi',
+      en: 'Berk Gerden Product Catalog',
+      tg: 'Каталоги маҳсулоти Berk Gerden',
+      kk: 'Berk Gerden өнімдерінің каталогы',
+    },
+  },
+  {
+    // № TM795.4.0182, действует до 08.04.2027
+    pdf: 'Sertifikat-Berk-Gerden.pdf',
+    category: { ru: 'Сертификат', uz: 'Sertifikat', en: 'Certificate', tg: 'Сертификат', kk: 'Сертификат' },
+    label: {
+      ru: 'Сертификат соответствия Berk Gerden',
+      uz: 'Berk Gerden muvofiqlik sertifikati',
+      en: 'Berk Gerden Certificate of Conformity',
+      tg: 'Сертификати мутобиқати Berk Gerden',
+      kk: 'Berk Gerden сәйкестік сертификаты',
+    },
+  },
+]
 
 // ── новые характеристики ───────────────────────────────────────────────────
 
@@ -227,8 +253,6 @@ type Spec = [slug: string, value: string, standard?: string]
 
 type ProductDef = {
   slug: string
-  /** Техлист; без него документы и ссылки на ГОСТ не заполняются */
-  pdf?: string
   /** Фото рулона из scripts/data/berk */
   image: string
   /** «Цена от», сум за м² — за самую тонкую марку */
@@ -348,7 +372,6 @@ const buildDescription = (
 const ALEM_PRODUCTS: ProductDef[] = [
   {
     slug: 'berk-membrane-standart-epp',
-    pdf: 'Berk-Membrane-Standart-EPP.pdf',
     image: 'berk-alem-membrane.png',
     price: 27_500,
     title: {
@@ -392,7 +415,6 @@ const ALEM_PRODUCTS: ProductDef[] = [
   },
   {
     slug: 'berk-membrane-standart-ekp',
-    pdf: 'Berk-Membrane-Standart-EKP.pdf',
     image: 'berk-alem-membrane.png',
     price: 33_000,
     title: {
@@ -444,23 +466,112 @@ const ALEM_PRODUCTS: ProductDef[] = [
 ]
 
 /**
- * Berk Tera Premium: по словам владельца, техлист и характеристики те же, что у
- * Berk Alem, — отличаются только название, цена и фото.
+ * Berk Tera Premium: характеристики и техлист, по словам владельца, те же, что у
+ * Berk Alem, поэтому основание, монтаж, хранение и марки берутся оттуда, а подача
+ * своя. В текстах только цифры из техлиста — без обещаний «лучше, чем Стандарт».
  */
-const asTeraPremium = (p: ProductDef, slug: string, price: number): ProductDef => ({
-  ...(JSON.parse(
+type PremiumTexts = { short: L10n; intro: L10n; benefits: L10n; use: L10n }
+
+const BENEFITS_LABEL: L10n = {
+  ru: 'Преимущества',
+  uz: 'Afzalliklari',
+  en: 'Advantages',
+  tg: 'Афзалиятҳо',
+  kk: 'Артықшылықтары',
+}
+
+const PREMIUM_EPP: PremiumTexts = {
+  short: {
+    ru: 'Berk Tera Premium ЭПП — наплавляемая битумно-полимерная гидроизоляция премиум-линейки Berk для нижнего слоя кровли и защиты строительных конструкций от воды. Полиэфирная основа выдерживает 700 Н на разрыв вдоль и поперёк рулона, теплостойкость — 120 °C. Толщина 3 и 4 мм, срок службы — более 15 лет.',
+    uz: "Berk Tera Premium EPP — Berk premium liniyasining naplavlanadigan bitum-polimer gidroizolyatsiyasi: tomning pastki qatlami va qurilish konstruksiyalarini suvdan himoya qilish uchun. Poliefir asos rulon bo'ylab ham, ko'ndalangiga ham 700 N uzilish kuchiga bardosh beradi, issiqlikka chidamliligi — 120 °C. Qalinligi 3 va 4 mm, xizmat muddati — 15 yildan ortiq.",
+    en: 'Berk Tera Premium EPP is a torch-applied bitumen-polymer membrane from the Berk premium line for the bottom layer of roofing and for protecting building structures from water. The polyester carrier withstands 700 N in tension both along and across the roll, heat resistance is 120 °C. Thickness 3 and 4 mm, service life — over 15 years.',
+    tg: 'Berk Tera Premium EPP — гидроизолятсияи битумӣ-полимерии гудохташаванда аз хатти премиуми Berk барои қабати поёнии бом ва ҳифзи конструксияҳои сохтмонӣ аз об. Асоси полиэфирӣ ҳам дар тӯл ва ҳам дар арзи рол ба қувваи канишии 700 Н тоб меорад, гармитобоварӣ — 120 °C. Ғафсӣ 3 ва 4 мм, мӯҳлати хизмат — зиёда аз 15 сол.',
+    kk: 'Berk Tera Premium ЭПП — шатырдың төменгі қабатына және құрылыс конструкцияларын судан қорғауға арналған Berk премиум желісінің балқытып жабыстырылатын битум-полимерлі гидрооқшаулауы. Полиэфир негіз орамның бойымен де, көлденеңінен де 700 Н үзу күшіне төзеді, жылуға төзімділігі — 120 °C. Қалыңдығы 3 және 4 мм, қызмет ету мерзімі — 15 жылдан астам.',
+  },
+  intro: {
+    ru: 'Berk Tera Premium ЭПП — материал премиум-линейки Berk для надёжного основания кровельного ковра. Прочное полиэфирное полотно с двух сторон покрыто модифицированным битумом и закрыто полимерной плёнкой: она не даёт рулону слипаться и быстро оплавляется при укладке.',
+    uz: "Berk Tera Premium EPP — tom gilamining ishonchli asosi uchun Berk premium liniyasi materiali. Mustahkam poliefir polotno ikki tomondan modifikatsiyalangan bitum bilan qoplangan va polimer plyonka bilan yopilgan: u rulonning yopishib qolishiga yo'l qo'ymaydi va yotqizishda tez eriydi.",
+    en: 'Berk Tera Premium EPP is a Berk premium-line material for a reliable roofing base. A strong polyester carrier is coated on both sides with modified bitumen and covered with polymer film, which keeps the roll from sticking and melts quickly during installation.',
+    tg: 'Berk Tera Premium EPP — маводи хатти премиуми Berk барои асоси боэътимоди қолини бом. Матои мустаҳками полиэфирӣ аз ду тараф бо битуми модификатсияшуда рӯйпӯш ва бо плёнкаи полимерӣ пӯшонида шудааст: он намегузорад, ки рол часпад ва ҳангоми насб зуд гудохта мешавад.',
+    kk: 'Berk Tera Premium ЭПП — шатыр кілемінің сенімді негізіне арналған Berk премиум желісінің материалы. Берік полиэфир полотно екі жағынан модификацияланған битуммен қапталып, полимер үлдірмен жабылған: ол орамның жабысып қалуына жол бермейді және төсеу кезінде тез балқиды.',
+  },
+  benefits: {
+    ru: 'одинаковая прочность вдоль и поперёк рулона — 700 Н; удлинение при разрыве от 31 %, поэтому полотно тянется вслед за подвижками основания, а не рвётся; теплостойкость 120 °C — покрытие не сползает в летнюю жару; водопоглощение не более 1,4 % за сутки; срок службы — более 15 лет.',
+    uz: "rulon bo'ylab va ko'ndalangiga bir xil mustahkamlik — 700 N; uzilishdagi cho'zilish 31 % dan, shuning uchun polotno asos siljiganda yirtilmay, cho'ziladi; issiqlikka chidamlilik 120 °C — qoplama yozgi jaziramada sirpanib tushmaydi; suv shimuvchanlik sutkasiga 1,4 % dan ko'p emas; xizmat muddati — 15 yildan ortiq.",
+    en: 'equal strength along and across the roll — 700 N; elongation at break from 31%, so the membrane stretches with substrate movement instead of tearing; heat resistance of 120 °C — the covering does not slide in summer heat; water absorption of no more than 1.4% in 24 hours; service life — over 15 years.',
+    tg: 'мустаҳкамии якхела дар тӯл ва арзи рол — 700 Н; дарозшавӣ ҳангоми канда шудан аз 31 %, бинобар ин матоъ ҳангоми ҷунбиши асос намедарад, балки кашида мешавад; гармитобоварӣ 120 °C — рӯйпӯш дар гармои тобистон намелағжад; обҷаббӣ дар як шабонарӯз на бештар аз 1,4 %; мӯҳлати хизмат — зиёда аз 15 сол.',
+    kk: 'орамның бойымен және көлденеңінен бірдей беріктік — 700 Н; үзілу кезіндегі ұзаруы 31 %-дан, сондықтан негіз қозғалғанда полотно жыртылмай, созылады; жылуға төзімділігі 120 °C — жабын жазғы ыстықта сырғымайды; су сіңіруі тәулігіне 1,4 %-дан аспайды; қызмет ету мерзімі — 15 жылдан астам.',
+  },
+  use: {
+    ru: 'нижний слой двухслойной кровли и гидроизоляция строительных конструкций на объектах, где к долговечности особые требования: жилые комплексы, торговые и общественные здания, производства, склады.',
+    uz: "ikki qatlamli tomning pastki qatlami va uzoq muddat xizmat qilishi muhim bo'lgan obyektlarda qurilish konstruksiyalarini gidroizolyatsiya qilish: turar-joy majmualari, savdo va jamoat binolari, ishlab chiqarish korxonalari, omborlar.",
+    en: 'bottom layer of a two-layer roof and waterproofing of building structures where durability matters most: residential complexes, retail and public buildings, factories, warehouses.',
+    tg: 'қабати поёнии боми дуқабата ва гидроизолятсияи конструксияҳои сохтмонӣ дар объектҳое, ки дарозумрӣ аҳамияти махсус дорад: маҷмааҳои истиқоматӣ, биноҳои савдо ва ҷамъиятӣ, корхонаҳои истеҳсолӣ, анборҳо.',
+    kk: 'екі қабатты шатырдың төменгі қабаты және ұзақ қызмет етуі ерекше маңызды нысандарда құрылыс конструкцияларын гидрооқшаулау: тұрғын үй кешендері, сауда және қоғамдық ғимараттар, өндіріс орындары, қоймалар.',
+  },
+}
+
+const PREMIUM_EKP: PremiumTexts = {
+  short: {
+    ru: 'Berk Tera Premium ЭКП — наплавляемая битумно-полимерная гидроизоляция премиум-линейки Berk для верхнего слоя кровли. Сланцевая посыпка защищает покрытие от солнца, прочность на разрыв — 700 Н вдоль и поперёк рулона, теплостойкость — 120 °C. Толщина 3 и 4 мм, срок службы — более 15 лет.',
+    uz: "Berk Tera Premium EKP — tomning yuqori qatlami uchun Berk premium liniyasining naplavlanadigan bitum-polimer gidroizolyatsiyasi. Slanets sepilma qoplamani quyoshdan himoya qiladi, uzilishga mustahkamligi rulon bo'ylab va ko'ndalangiga — 700 N, issiqlikka chidamliligi — 120 °C. Qalinligi 3 va 4 mm, xizmat muddati — 15 yildan ortiq.",
+    en: 'Berk Tera Premium EKP is a torch-applied bitumen-polymer membrane from the Berk premium line for the top layer of roofing. Slate granules protect the covering from the sun, tensile strength is 700 N along and across the roll, heat resistance is 120 °C. Thickness 3 and 4 mm, service life — over 15 years.',
+    tg: 'Berk Tera Premium EKP — гидроизолятсияи битумӣ-полимерии гудохташаванда аз хатти премиуми Berk барои қабати болоии бом. Пошиши сланетсӣ рӯйпӯшро аз офтоб ҳифз мекунад, мустаҳкамӣ ба канда шудан дар тӯл ва арзи рол — 700 Н, гармитобоварӣ — 120 °C. Ғафсӣ 3 ва 4 мм, мӯҳлати хизмат — зиёда аз 15 сол.',
+    kk: 'Berk Tera Premium ЭКП — шатырдың жоғарғы қабатына арналған Berk премиум желісінің балқытып жабыстырылатын битум-полимерлі гидрооқшаулауы. Тақтатас себіндісі жабынды күннен қорғайды, үзілуге беріктігі орамның бойымен және көлденеңінен — 700 Н, жылуға төзімділігі — 120 °C. Қалыңдығы 3 және 4 мм, қызмет ету мерзімі — 15 жылдан астам.',
+  },
+  intro: {
+    ru: 'Berk Tera Premium ЭКП — финишный слой кровли из премиум-линейки Berk. Прочная основа покрыта модифицированным битумом, а сверху — крупнозернистой сланцевой посыпкой: она закрывает битум от ультрафиолета и придаёт кровле аккуратный законченный вид.',
+    uz: "Berk Tera Premium EKP — Berk premium liniyasidagi tomning yakuniy qatlami. Mustahkam asos modifikatsiyalangan bitum bilan, ustidan esa yirik donali slanets sepilma bilan qoplangan: u bitumni ultrabinafsha nurlardan to'sadi va tomga chiroyli, tugallangan ko'rinish beradi.",
+    en: 'Berk Tera Premium EKP is the finishing roof layer from the Berk premium line. A strong carrier is coated with modified bitumen and topped with coarse slate granules, which shield the bitumen from UV radiation and give the roof a neat, finished look.',
+    tg: 'Berk Tera Premium EKP — қабати ниҳоии бом аз хатти премиуми Berk. Асоси мустаҳкам бо битуми модификатсияшуда ва аз боло бо пошиши дағалдонаи сланетсӣ пӯшонида шудааст: он битумро аз нурҳои ултрабунафш ҳифз мекунад ва ба бом намуди зебову анҷомёфта медиҳад.',
+    kk: 'Berk Tera Premium ЭКП — Berk премиум желісіндегі шатырдың соңғы қабаты. Берік негіз модификацияланған битуммен, ал үстінен ірі түйіршікті тақтатас себіндісімен қапталған: ол битумды ультракүлгін сәуледен қорғайды және шатырға ұқыпты, аяқталған көрініс береді.',
+  },
+  benefits: {
+    ru: 'посыпка держится прочно — потеря не более 2 г при испытании; одинаковая прочность вдоль и поперёк рулона — 700 Н; удлинение при разрыве от 31 %, поэтому полотно тянется вслед за подвижками основания, а не рвётся; теплостойкость 120 °C — покрытие не сползает в летнюю жару; водопоглощение не более 1,4 % за сутки; срок службы — более 15 лет.',
+    uz: "sepilma mustahkam ushlanadi — sinovda yo'qotilishi 2 g dan ko'p emas; rulon bo'ylab va ko'ndalangiga bir xil mustahkamlik — 700 N; uzilishdagi cho'zilish 31 % dan, shuning uchun polotno asos siljiganda yirtilmay, cho'ziladi; issiqlikka chidamlilik 120 °C — qoplama yozgi jaziramada sirpanib tushmaydi; suv shimuvchanlik sutkasiga 1,4 % dan ko'p emas; xizmat muddati — 15 yildan ortiq.",
+    en: 'granules hold firmly — loss of no more than 2 g in testing; equal strength along and across the roll — 700 N; elongation at break from 31%, so the membrane stretches with substrate movement instead of tearing; heat resistance of 120 °C — the covering does not slide in summer heat; water absorption of no more than 1.4% in 24 hours; service life — over 15 years.',
+    tg: 'пошиш мустаҳкам меистад — талаф ҳангоми санҷиш на бештар аз 2 г; мустаҳкамии якхела дар тӯл ва арзи рол — 700 Н; дарозшавӣ ҳангоми канда шудан аз 31 %, бинобар ин матоъ ҳангоми ҷунбиши асос намедарад, балки кашида мешавад; гармитобоварӣ 120 °C — рӯйпӯш дар гармои тобистон намелағжад; обҷаббӣ дар як шабонарӯз на бештар аз 1,4 %; мӯҳлати хизмат — зиёда аз 15 сол.',
+    kk: 'себінді берік ұсталады — сынақ кезіндегі жоғалуы 2 г-нан аспайды; орамның бойымен және көлденеңінен бірдей беріктік — 700 Н; үзілу кезіндегі ұзаруы 31 %-дан, сондықтан негіз қозғалғанда полотно жыртылмай, созылады; жылуға төзімділігі 120 °C — жабын жазғы ыстықта сырғымайды; су сіңіруі тәулігіне 1,4 %-дан аспайды; қызмет ету мерзімі — 15 жылдан астам.',
+  },
+  use: {
+    ru: 'верхний слой новых кровель и обновление старых покрытий на объектах, где важны и долговечность, и внешний вид: жилые комплексы, торговые и общественные здания, производства, склады.',
+    uz: "uzoq xizmat qilishi ham, ko'rinishi ham muhim bo'lgan obyektlarda yangi tomlarning yuqori qatlami va eski qoplamalarni yangilash: turar-joy majmualari, savdo va jamoat binolari, ishlab chiqarish korxonalari, omborlar.",
+    en: 'top layer of new roofs and renewal of old coverings where both durability and appearance matter: residential complexes, retail and public buildings, factories, warehouses.',
+    tg: 'қабати болоии бомҳои нав ва навсозии рӯйпӯшҳои кӯҳна дар объектҳое, ки ҳам дарозумрӣ ва ҳам намуди зоҳирӣ муҳим аст: маҷмааҳои истиқоматӣ, биноҳои савдо ва ҷамъиятӣ, корхонаҳои истеҳсолӣ, анборҳо.',
+    kk: 'ұзақ қызмет етуі де, сыртқы көрінісі де маңызды нысандарда жаңа шатырлардың жоғарғы қабаты және ескі жабындарды жаңарту: тұрғын үй кешендері, сауда және қоғамдық ғимараттар, өндіріс орындары, қоймалар.',
+  },
+}
+
+const asTeraPremium = (p: ProductDef, slug: string, price: number, t: PremiumTexts): ProductDef => {
+  const base = JSON.parse(
     JSON.stringify(p).replace(/Berk Alem Membrane (Стандарт|Standart|Standard)/g, 'Berk Tera Premium'),
-  ) as ProductDef),
-  slug,
-  price,
-  image: 'berk-tera-premium.png',
-})
+  ) as ProductDef
+  return {
+    ...base,
+    slug,
+    price,
+    image: 'berk-tera-premium.png',
+    shortDescription: t.short,
+    description: Object.fromEntries(
+      LOCALES.map((l) => [
+        l,
+        [
+          { label: null, body: t.intro[l] },
+          { label: BENEFITS_LABEL[l], body: t.benefits[l] },
+          { label: L(l).use, body: t.use[l] },
+          // вступление и «Применение» заменены, остальные разделы общие с Berk Alem
+          ...base.description[l].slice(2),
+        ],
+      ]),
+    ) as ProductDef['description'],
+  }
+}
 
 /** Порядок в массиве = порядок в категории. */
 const PRODUCTS: ProductDef[] = [
   ...ALEM_PRODUCTS,
-  asTeraPremium(ALEM_PRODUCTS[0], 'berk-tera-premium-epp', 28_500),
-  asTeraPremium(ALEM_PRODUCTS[1], 'berk-tera-premium-ekp', 35_000),
+  asTeraPremium(ALEM_PRODUCTS[0], 'berk-tera-premium-epp', 28_500, PREMIUM_EPP),
+  asTeraPremium(ALEM_PRODUCTS[1], 'berk-tera-premium-ekp', 35_000, PREMIUM_EKP),
 ]
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -546,17 +657,30 @@ const run = async () => {
   const allAttrs = await payload.find({ collection: 'attributes', limit: 500, depth: 0 })
   for (const a of allAttrs.docs as any[]) attrIdBySlug.set(a.slug, a.id)
 
+  const documentMediaIds: number[] = []
+  for (const d of DOCUMENTS) {
+    const filePath = path.join(DATA_DIR, d.pdf)
+    const existing = await findOne(payload, 'media', { filename: { equals: d.pdf } })
+    let file: any = existing
+    if (!existing) {
+      file = await payload.create({ collection: 'media', data: { alt: d.label.ru }, filePath })
+    } else if (existing.filesize !== fs.statSync(filePath).size) {
+      // в scripts/data/berk положили новую версию — заменяем файл под тем же именем
+      file = await payload.update({
+        collection: 'media',
+        id: existing.id,
+        data: {},
+        filePath,
+        overwriteExistingFiles: true,
+        context,
+      })
+    }
+    documentMediaIds.push(file.id)
+    console.log(`document ${d.pdf} → id ${file.id}`)
+  }
+
   const productIds: number[] = []
   for (const [index, p] of PRODUCTS.entries()) {
-    const media = p.pdf
-      ? ((await findOne(payload, 'media', { filename: { equals: p.pdf } })) ??
-        (await payload.create({
-          collection: 'media',
-          data: { alt: `${p.title.ru} — технический лист` },
-          filePath: path.join(DATA_DIR, p.pdf),
-        })))
-      : null
-
     const image = await ensureImage(payload, p.image)
 
     const specifications = p.specs.map(([slug, value, standardValue]) => {
@@ -592,37 +716,31 @@ const run = async () => {
         title: p.title[l],
         shortDescription: p.shortDescription[l],
         description: richText(p.description[l]),
-        ...(media
-          ? {
-              standardLabel: STANDARD_LABEL[l],
-              qualityNote: QUALITY_NOTE[l],
-              warrantyNote: WARRANTY_NOTE[l],
-            }
-          : {}),
+        standardLabel: STANDARD_LABEL[l],
+        qualityNote: QUALITY_NOTE[l],
+        warrantyNote: WARRANTY_NOTE[l],
         meta: { title: `${p.title[l]} | MARJA`, description: p.shortDescription[l].split('. ')[0].replace(/\.$/, '') + '.' },
       }),
     )
 
     productIds.push(doc.id)
     console.log(`product ${p.slug} → id ${doc.id}`)
-    if (!media) continue
 
     // documents — нелокализованный массив с локализованными подписями. Строки
     // создаются на ru, а остальные локали обновляют их по id: без id Payload
     // пересоздал бы строки и русские подписи пропали бы.
-    const documentsFor = (l: Locale, rows: any[] | null) => [
-      {
-        ...(rows?.[0]?.id ? { id: rows[0].id } : {}),
-        category: DOC_CATEGORY[l],
+    const documentsFor = (l: Locale, rows: any[] | null) =>
+      DOCUMENTS.map((d, i) => ({
+        ...(rows?.[i]?.id ? { id: rows[i].id } : {}),
+        category: d.category[l],
         files: [
           {
-            ...(rows?.[0]?.files?.[0]?.id ? { id: rows[0].files[0].id } : {}),
-            file: media.id,
-            label: `${p.title[l]} — ${DOC_CATEGORY[l].toLowerCase()}`,
+            ...(rows?.[i]?.files?.[0]?.id ? { id: rows[i].files[0].id } : {}),
+            file: documentMediaIds[i],
+            label: d.label[l],
           },
         ],
-      },
-    ]
+      }))
     const before: any = await payload.findByID({ collection: 'products', id: doc.id, depth: 0, locale: 'ru' })
     const ruSaved: any = await payload.update({
       collection: 'products',
