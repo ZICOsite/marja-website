@@ -29,7 +29,8 @@ export default async function ProjectsPage({ params }: Args) {
   const projects = await payload.find({
     collection: 'projects',
     depth: 1,
-    limit: 100,
+    // без лимита: при 100 старые объекты молча пропадали со страницы
+    pagination: false,
     overrideAccess: false,
     locale: locale as Locale,
     sort: 'order',

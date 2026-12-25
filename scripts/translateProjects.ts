@@ -114,12 +114,49 @@ const TERMS: { from: RegExp; to: Phrase }[] = [
     },
   },
   {
+    from: /Битумный\s+праймер\s+универсальный\s*№\s*1/gi,
+    to: {
+      uz: 'Universal bitumli praymer № 1',
+      en: 'Universal bitumen primer No. 1',
+      tg: 'Праймери универсалии битумӣ № 1',
+      kk: 'Әмбебап битум праймері № 1',
+    },
+  },
+  {
+    from: /Битумный\s+праймер\s+универсальный/gi,
+    to: {
+      uz: 'Universal bitumli praymer',
+      en: 'Universal bitumen primer',
+      tg: 'Праймери универсалии битумӣ',
+      kk: 'Әмбебап битум праймері',
+    },
+  },
+  {
     from: /Битумная\s+мастика\s+гидроизоляционная|Битумная\s+мастик(?!а)/gi,
     to: {
       uz: 'Bitumli gidroizolyatsiya mastikasi',
       en: 'Bitumen waterproofing mastic',
       tg: 'Мастикаи битумии гидроизолятсионӣ',
       kk: 'Битумды гидрооқшаулағыш мастика',
+    },
+  },
+  {
+    from: /Битумная\s+мастика/gi,
+    to: {
+      uz: 'Bitumli mastika',
+      en: 'Bitumen mastic',
+      tg: 'Мастикаи битумӣ',
+      kk: 'Битум мастикасы',
+    },
+  },
+  // Одиночная «Мембрана» в конце описания (карточка 183).
+  {
+    from: /Мембрана$/g,
+    to: {
+      uz: 'Membrana',
+      en: 'Membrane',
+      tg: 'Мембрана',
+      kk: 'Мембрана',
     },
   },
   {
@@ -178,7 +215,7 @@ const TERMS: { from: RegExp; to: Phrase }[] = [
   // Без \b: в JS граница слова считается по ASCII, и с кириллицей не срабатывает —
   // на сухом прогоне это слово так и осталось русским.
   {
-    from: /Материал(?=\s|$)/g,
+    from: /Материал(?=[\s:]|$)/g,
     to: { uz: 'Material', en: 'Material', tg: 'Мавод', kk: 'Материал' },
   },
   // В исходных данных марка местами слиплась с обозначением: ROOFIZOLТФП.
