@@ -130,6 +130,63 @@ const PROJECTS: NewProject[] = [
     photos: ['energomontaj-poyezdi-1.jpg'],
     alt: '1-SON ENERGOMONTAJ POYEZDI',
   },
+  {
+    order: 12,
+    title: {
+      ru: 'CHINOBOD QURILISH',
+      uz: 'CHINOBOD QURILISH',
+      en: 'CHINOBOD QURILISH',
+      tg: 'CHINOBOD QURILISH',
+      kk: 'CHINOBOD QURILISH',
+    },
+    description: {
+      ru: 'Поставка материала: Битумный праймер М/Т, БН 90/10, Гидроизоляционный битумный материал изогам 3 мм на полимерной волокнистой основе «TÄZE MEMBRANE»',
+      uz: 'Yetkazib berilgan material: Bitumli praymer M/T, BN 90/10, Polimer tolali asosdagi 3 mm li «TÄZE MEMBRANE» izogam bitumli gidroizolyatsiya materiali',
+      en: 'Material supplied: Bitumen primer M/T, BN 90/10, “TÄZE MEMBRANE” isogam bitumen waterproofing material, 3 mm, on a polymer fibre base',
+      tg: 'Маводи таъминшуда: Праймери битумӣ М/Т, БН 90/10, Маводи битумии гидроизолятсионии изогам 3 мм дар асоси нахи полимерӣ «TÄZE MEMBRANE»',
+      kk: 'Жеткізілген материал: Битум праймері М/Т, БН 90/10, Полимер талшықты негіздегі 3 мм «TÄZE MEMBRANE» изогам битумды гидрооқшаулау материалы',
+    },
+    photos: ['chinobod-qurilish-1.jpg'],
+    alt: 'CHINOBOD QURILISH',
+  },
+  {
+    order: 12,
+    title: {
+      ru: '"INNOVABUILD" MCHJ',
+      uz: '"INNOVABUILD" MChJ',
+      en: '"INNOVABUILD" LLC',
+      tg: '"INNOVABUILD" ҶДММ',
+      kk: '"INNOVABUILD" ЖШС',
+    },
+    description: {
+      ru: 'Поставка материала: IZOMEMBRANE ЭПП 3 мм',
+      uz: 'Yetkazib berilgan material: IZOMEMBRANE EPP 3 mm',
+      en: 'Material supplied: IZOMEMBRANE EPP 3 mm',
+      tg: 'Маводи таъминшуда: IZOMEMBRANE ЭПП 3 мм',
+      kk: 'Жеткізілген материал: IZOMEMBRANE ЭПП 3 мм',
+    },
+    photos: ['innovabuild-1.jpg'],
+    alt: 'INNOVABUILD',
+  },
+  {
+    order: 12,
+    title: {
+      ru: '"GOK-YAPI INSAAT" MCHJ',
+      uz: '"GOK-YAPI INSAAT" MChJ',
+      en: '"GOK-YAPI INSAAT" LLC',
+      tg: '"GOK-YAPI INSAAT" ҶДММ',
+      kk: '"GOK-YAPI INSAAT" ЖШС',
+    },
+    description: {
+      ru: 'Поставка материала: IZOMEMBRANE ЭПП 3 мм',
+      uz: 'Yetkazib berilgan material: IZOMEMBRANE EPP 3 mm',
+      en: 'Material supplied: IZOMEMBRANE EPP 3 mm',
+      tg: 'Маводи таъминшуда: IZOMEMBRANE ЭПП 3 мм',
+      kk: 'Жеткізілген материал: IZOMEMBRANE ЭПП 3 мм',
+    },
+    photos: ['gok-yapi-insaat-1.jpg'],
+    alt: 'GOK-YAPI INSAAT',
+  },
 ]
 
 const run = async () => {
